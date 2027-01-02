@@ -25,7 +25,7 @@ English | [简体中文](README_CN.md)
 
 Distributed LLM post-training (`PyTorch`, `Transformers`, `TRL`, `ms-swift`, `verl`, `LlamaFactory`) rarely crashes on math or data-pipeline bugs. Instead, jobs run cleanly for days while silently producing:
 
-- **8× distorted multi-GPU eval loss** (invisible on 1 GPU, breaks `load_best_model_at_end` & early stopping — e.g. [modelscope/ms-swift#10921](https://github.com/modelscope/ms-swift/issues/10921));
+- **8× distorted multi-GPU eval loss** (invisible on 1 GPU, breaks `load_best_model_at_end` & early stopping — caught in [modelscope/ms-swift#10921](https://github.com/modelscope/ms-swift/issues/10921) and fixed upstream in **[modelscope/ms-swift#10924](https://github.com/modelscope/ms-swift/pull/10924)**);
 - **Infinite generation loops** because `pad_token_id == eos_token_id` masked every EOS label to `-100`;
 - **Prompt leakage or all-`-100` truncated batches** causing silent `NaN` / zero-gradient steps;
 - **50%+ gradient-accumulation drift** from averaging uneven micro-batch means instead of normalizing by total active tokens;
@@ -48,6 +48,11 @@ Distributed LLM post-training (`PyTorch`, `Transformers`, `TRL`, `ms-swift`, `ve
 | **`TC005`** | **Packed Sequence Position Reset** | Detects packed multi-sample rows (`... EOS next_doc ...`) where `position_ids` is `None` or fails to reset to `0`. |
 | **`TC006`** | **Tool-Call Template Roundtrip** | Verifies rendered prompts retain `tool.name`, `tool_call_id`, function names, and `eos_token`. |
 | **`TC007`** | **GRPO / RL Reward Group Variance** | Flags `NaN`/`Inf` verifier scores or excessive zero-variance prompt groups producing zero policy gradient. |
+
+> **Real-World Production Catch (`TC003` → Merged Upstream)**
+> `TC003` caught an in-place `num_items_in_batch = None` mutation that silently multiplied `eval_loss` by `world_size` (`8×` on 8 GPUs) with zero exceptions.
+> Completely invisible on 1 GPU (`×1`), it silently corrupted `load_best_model_at_end` checkpoint selection and early-stopping thresholds in multi-GPU runs.
+> Upstream fix merged in **[modelscope/ms-swift#10924](https://github.com/modelscope/ms-swift/pull/10924)** (issue [#10921](https://github.com/modelscope/ms-swift/issues/10921)).
 
 ---
 
